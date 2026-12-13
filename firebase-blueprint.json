@@ -1,0 +1,133 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile and search metrics for Avesta Phone Finder.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the account owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Account email address.",
+          "minLength": 3,
+          "maxLength": 256
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "totalSearches": {
+          "type": "integer",
+          "description": "Total number of searches performed by the user."
+        },
+        "totalPhonesFound": {
+          "type": "integer",
+          "description": "Cumulative count of phone numbers extracted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "totalSearches",
+        "totalPhonesFound",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SearchReport": {
+      "title": "SearchReport",
+      "description": "Saved product search and phone extraction report owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "query": {
+          "type": "string",
+          "description": "Product or machinery search query.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "description": "Optional machinery or product category.",
+          "maxLength": 60
+        },
+        "totalResults": {
+          "type": "integer",
+          "description": "Total extracted listing cards in this report."
+        },
+        "phonesCount": {
+          "type": "integer",
+          "description": "Count of extracted phone numbers in this report."
+        },
+        "platformsScanned": {
+          "type": "integer",
+          "description": "Number of key platforms scanned."
+        },
+        "summary": {
+          "type": "string",
+          "description": "AI summary of market findings.",
+          "maxLength": 2000
+        },
+        "results": {
+          "type": "array",
+          "description": "Extracted listing objects (bounded to 40 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of report creation."
+        }
+      },
+      "required": [
+        "ownerId",
+        "query",
+        "totalResults",
+        "phonesCount",
+        "platformsScanned",
+        "summary",
+        "results",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user profile and aggregated usage counters."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": {
+        "$ref": "#/entities/SearchReport"
+      },
+      "description": "Search history reports owned by the parent user."
+    }
+  }
+}

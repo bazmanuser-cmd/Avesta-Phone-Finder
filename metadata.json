@@ -1,0 +1,8 @@
+{
+  "name": "Avesta Phone Finder | شماره یاب اَوِستا",
+  "description": "سامانه هوشمند جست‌وجوی عمیق اینترنتی و استخراج شماره تماس صریح فروشندگان ماشین‌آلات، قطعات و محصولات صنعتی از ۲۰ مرجع معتبر ایرانی و کل وب.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

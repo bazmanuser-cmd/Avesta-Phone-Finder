@@ -1,0 +1,149 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid',
+        'email',
+        'displayName',
+        'totalSearches',
+        'totalPhonesFound',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid',
+        'email',
+        'displayName',
+        'totalSearches',
+        'totalPhonesFound',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.uid is string && data.uid == request.auth.uid && data.uid == userId && data.uid.size() <= 128
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 256
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+      && data.totalSearches is int && data.totalSearches >= 0 && data.totalSearches <= 1000000
+      && data.totalPhonesFound is int && data.totalPhonesFound >= 0 && data.totalPhonesFound <= 10000000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SearchReport
+    function isValidSearchReport(data, userId) {
+      return data.keys().hasAll([
+        'ownerId',
+        'query',
+        'totalResults',
+        'phonesCount',
+        'platformsScanned',
+        'summary',
+        'results',
+        'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId',
+        'query',
+        'category',
+        'totalResults',
+        'phonesCount',
+        'platformsScanned',
+        'summary',
+        'results',
+        'createdAt'
+      ])
+      && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId && data.ownerId.size() <= 128
+      && data.query is string && data.query.size() >= 1 && data.query.size() <= 200
+      && (!('category' in data) || (data.category is string && data.category.size() <= 60))
+      && data.totalResults is int && data.totalResults >= 0 && data.totalResults <= 100
+      && data.phonesCount is int && data.phonesCount >= 0 && data.phonesCount <= 200
+      && data.platformsScanned is int && data.platformsScanned >= 0 && data.platformsScanned <= 50
+      && data.summary is string && data.summary.size() <= 2000
+      && data.results is list && data.results.size() <= 40
+      && (data.results.size() == 0 || data.results[0] is map)
+      && data.createdAt is timestamp;
+    }
+
+    // Private User Profiles (PII Isolated to Owner Only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalSearches', 'totalPhonesFound', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      // Search Reports Subcollection (Master Gate checks parent user doc)
+      match /reports/{reportId} {
+        allow get: if isValidId(userId)
+          && isValidId(reportId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(reportId)
+          && isOwner(userId)
+          && isValidSearchReport(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if false;
+
+        allow delete: if isValidId(userId)
+          && isValidId(reportId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}
